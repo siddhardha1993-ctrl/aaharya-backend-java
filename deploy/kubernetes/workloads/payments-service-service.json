@@ -1,0 +1,25 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "payments-service",
+    "labels": {
+      "app.kubernetes.io/name": "payments-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    }
+  },
+  "spec": {
+    "type": "ClusterIP",
+    "selector": {
+      "app.kubernetes.io/name": "payments-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 8085,
+        "targetPort": 8085
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.json
+  - runtime-config.json
+  - workloads/discovery-server-deployment.json
+  - workloads/discovery-server-service.json
+  - workloads/config-server-deployment.json
+  - workloads/config-server-service.json
+  - workloads/api-gateway-deployment.json
+  - workloads/api-gateway-service.json
+  - workloads/identity-service-deployment.json
+  - workloads/identity-service-service.json
+  - workloads/catalog-service-deployment.json
+  - workloads/catalog-service-service.json
+  - workloads/shopping-service-deployment.json
+  - workloads/shopping-service-service.json
+  - workloads/orders-service-deployment.json
+  - workloads/orders-service-service.json
+  - workloads/payments-service-deployment.json
+  - workloads/payments-service-service.json
+  - workloads/notifications-service-deployment.json
+  - workloads/notifications-service-service.json
+  - workloads/support-service-deployment.json
+  - workloads/support-service-service.json
+  - workloads/platform-service-deployment.json
+  - workloads/platform-service-service.json
+  - workloads/assistance-service-deployment.json
+  - workloads/assistance-service-service.json
+  - workloads/realtime-service-deployment.json
+  - workloads/realtime-service-service.json

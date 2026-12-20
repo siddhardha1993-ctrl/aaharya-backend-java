@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: realtime-service
+  main:
+    web-application-type: none
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:aaharya}
+    password: ${RABBITMQ_PASSWORD}
+server:
+  port: ${SERVER_PORT:8092}
+eureka:
+  instance:
+    non-secure-port: ${SERVER_PORT:8092}
+    prefer-ip-address: true
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+socketio:
+  host: ${SOCKET_IO_HOST:0.0.0.0}
+  port: ${SERVER_PORT:8092}

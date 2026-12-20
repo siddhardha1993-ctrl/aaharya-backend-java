@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: spring-actuator
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - api-gateway:8080
+          - identity-service:8081
+          - catalog-service:8082
+          - shopping-service:8083
+          - orders-service:8084
+          - payments-service:8085
+          - notifications-service:8086
+          - support-service:8087
+          - platform-service:8088

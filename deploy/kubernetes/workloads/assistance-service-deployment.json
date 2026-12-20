@@ -1,0 +1,95 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "assistance-service",
+    "labels": {
+      "app.kubernetes.io/name": "assistance-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    }
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "assistance-service",
+        "app.kubernetes.io/part-of": "aaharya"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "assistance-service",
+          "app.kubernetes.io/part-of": "aaharya"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "assistance-service",
+            "image": "aaharya/assistance-service:0.1.0",
+            "imagePullPolicy": "IfNotPresent",
+            "ports": [
+              {
+                "name": "http",
+                "containerPort": 8089
+              }
+            ],
+            "envFrom": [
+              {
+                "configMapRef": {
+                  "name": "aaharya-runtime"
+                }
+              },
+              {
+                "secretRef": {
+                  "name": "aaharya-secrets"
+                }
+              }
+            ],
+            "env": [
+              {
+                "name": "ASSISTANCE_DB_URL",
+                "value": "jdbc:postgresql://postgres:5432/assistance_db"
+              },
+              {
+                "name": "ASSISTANCE_DB_USER",
+                "value": "assistance"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "200m",
+                "memory": "512Mi"
+              },
+              "limits": {
+                "cpu": "1",
+                "memory": "1Gi"
+              }
+            },
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/actuator/health/readiness",
+                "port": 8089
+              },
+              "initialDelaySeconds": 20,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+              "failureThreshold": 6
+            },
+            "livenessProbe": {
+              "httpGet": {
+                "path": "/actuator/health/liveness",
+                "port": 8089
+              },
+              "initialDelaySeconds": 45,
+              "periodSeconds": 20,
+              "timeoutSeconds": 3,
+              "failureThreshold": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+}

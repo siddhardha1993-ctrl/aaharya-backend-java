@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: assistance-service
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: ${ASSISTANCE_DB_URL:jdbc:postgresql://localhost:55432/assistance_db}
+    username: ${ASSISTANCE_DB_USER:assistance}
+    password: ${ASSISTANCE_DB_PASSWORD:${DB_PASSWORD}}
+  flyway:
+    enabled: true
+  cloud:
+    openfeign:
+      micrometer:
+        enabled: true
+server:
+  port: ${SERVER_PORT:8089}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+app:
+  jwt-secret: ${JWT_SECRET}
+  service-token: ${SERVICE_TOKEN}
+  chatbot-ai-service-url: ${CHATBOT_AI_SERVICE_URL:}
+  chatbot-service-token: ${CHATBOT_SERVICE_TOKEN:}
+  chatbot-ai-timeout-ms: ${CHATBOT_AI_TIMEOUT_MS:30000}
+  virtual-try-on-service-url: ${VIRTUAL_TRY_ON_SERVICE_URL:}
+  virtual-try-on-timeout-ms: ${VIRTUAL_TRY_ON_TIMEOUT_MS:120000}
+

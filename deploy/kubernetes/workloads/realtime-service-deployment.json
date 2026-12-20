@@ -1,0 +1,100 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "realtime-service",
+    "labels": {
+      "app.kubernetes.io/name": "realtime-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    }
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "realtime-service",
+        "app.kubernetes.io/part-of": "aaharya"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "realtime-service",
+          "app.kubernetes.io/part-of": "aaharya"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "realtime-service",
+            "image": "aaharya/realtime-service:0.1.0",
+            "imagePullPolicy": "IfNotPresent",
+            "ports": [
+              {
+                "name": "socket",
+                "containerPort": 8092
+              }
+            ],
+            "envFrom": [
+              {
+                "configMapRef": {
+                  "name": "aaharya-runtime"
+                }
+              },
+              {
+                "secretRef": {
+                  "name": "aaharya-secrets"
+                }
+              }
+            ],
+            "env": [
+              {
+                "name": "SERVER_PORT",
+                "value": "8092"
+              },
+              {
+                "name": "SOCKET_IO_HOST",
+                "value": "0.0.0.0"
+              },
+              {
+                "name": "RABBITMQ_PASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "aaharya-secrets",
+                    "key": "DB_PASSWORD"
+                  }
+                }
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "200m",
+                "memory": "512Mi"
+              },
+              "limits": {
+                "cpu": "1",
+                "memory": "1Gi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 8092
+              },
+              "initialDelaySeconds": 10,
+              "periodSeconds": 10,
+              "failureThreshold": 6
+            },
+            "livenessProbe": {
+              "tcpSocket": {
+                "port": 8092
+              },
+              "initialDelaySeconds": 30,
+              "periodSeconds": 20,
+              "failureThreshold": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+}

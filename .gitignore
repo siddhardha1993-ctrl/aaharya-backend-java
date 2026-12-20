@@ -1,0 +1,7 @@
+**/target/
+/migration/snapshots/
+.env
+.env.*
+!.env.example
+.idea/
+*.iml

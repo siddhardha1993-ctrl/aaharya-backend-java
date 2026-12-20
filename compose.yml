@@ -1,0 +1,458 @@
+name: aaharya-java
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: aaharya
+      RABBITMQ_DEFAULT_PASS: ${DB_PASSWORD:?Set DB_PASSWORD}
+    ports: ["127.0.0.1:5672:5672","127.0.0.1:15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["127.0.0.1:9411:9411"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9411/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  discovery-server:
+    profiles: ["apps"]
+    build:
+      context: ./discovery-server
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8761:8761"]
+    environment:
+      SERVER_PORT: 8761
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  config-server:
+    profiles: ["apps"]
+    build:
+      context: ./config-server
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8888:8888"]
+    environment:
+      SERVER_PORT: 8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  api-gateway:
+    profiles: ["apps"]
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8080
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      APP_IDENTITY_ENABLED: ${APP_IDENTITY_ENABLED:-true}
+      APP_CATALOG_ENABLED: ${APP_CATALOG_ENABLED:-true}
+      APP_SHOPPING_ENABLED: ${APP_SHOPPING_ENABLED:-true}
+      APP_ORDERS_ENABLED: ${APP_ORDERS_ENABLED:-true}
+      APP_PAYMENTS_ENABLED: ${APP_PAYMENTS_ENABLED:-true}
+      APP_NOTIFICATIONS_ENABLED: ${APP_NOTIFICATIONS_ENABLED:-true}
+      APP_SUPPORT_ENABLED: ${APP_SUPPORT_ENABLED:-true}
+      APP_PLATFORM_ENABLED: ${APP_PLATFORM_ENABLED:-true}
+      APP_ASSISTANCE_ENABLED: ${APP_ASSISTANCE_ENABLED:-true}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  identity-service:
+    profiles: ["apps"]
+    build:
+      context: ./identity-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8081:8081"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8081
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      IDENTITY_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      IDENTITY_DB_USER: identity
+      IDENTITY_DB_PASSWORD: ${DB_PASSWORD}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
+      MSG91_WHATSAPP_NUMBER: ${MSG91_WHATSAPP_NUMBER:-}
+      MSG91_WHATSAPP_TEMPLATE: ${MSG91_WHATSAPP_TEMPLATE:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  catalog-service:
+    profiles: ["apps"]
+    build:
+      context: ./catalog-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8082:8082"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8082
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      CATALOG_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
+      CATALOG_DB_USER: catalog
+      CATALOG_DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  shopping-service:
+    profiles: ["apps"]
+    build:
+      context: ./shopping-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8083:8083"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8083
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      SHOPPING_DB_URL: jdbc:postgresql://postgres:5432/shopping_db
+      SHOPPING_DB_USER: shopping
+      SHOPPING_DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  notifications-service:
+    profiles: ["apps"]
+    build:
+      context: ./notifications-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8086:8086"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8086
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      NOTIFICATIONS_DB_URL: jdbc:postgresql://postgres:5432/notifications_db
+      NOTIFICATIONS_DB_USER: notifications
+      NOTIFICATIONS_DB_PASSWORD: ${DB_PASSWORD}
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  support-service:
+    profiles: ["apps"]
+    build:
+      context: ./support-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8087:8087"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8087
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      SUPPORT_DB_URL: jdbc:postgresql://postgres:5432/support_db
+      SUPPORT_DB_USER: support
+      SUPPORT_DB_PASSWORD: ${DB_PASSWORD}
+      CHATBOT_AI_SERVICE_URL: ${CHATBOT_AI_SERVICE_URL:-}
+      CHATBOT_SERVICE_TOKEN: ${CHATBOT_SERVICE_TOKEN:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  platform-service:
+    profiles: ["apps"]
+    build:
+      context: ./platform-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8088:8088"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8088
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      PLATFORM_DB_URL: jdbc:postgresql://postgres:5432/platform_db
+      PLATFORM_DB_USER: platform
+      PLATFORM_DB_PASSWORD: ${DB_PASSWORD}
+      ZOHO_ACCOUNT_ID: ${ZOHO_ACCOUNT_ID:-}
+      ZOHO_CLIENT_ID: ${ZOHO_CLIENT_ID:-}
+      ZOHO_CLIENT_SECRET: ${ZOHO_CLIENT_SECRET:-}
+      ZOHO_REFRESH_TOKEN: ${ZOHO_REFRESH_TOKEN:-}
+      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-support@vastramira.store}
+      CONTACT_FROM_EMAIL: ${CONTACT_FROM_EMAIL:-support@vastramira.store}
+      CLOUDFLARE_R2_ENDPOINT: ${CLOUDFLARE_R2_ENDPOINT:-}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${CLOUDFLARE_R2_ACCESS_KEY_ID:-}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${CLOUDFLARE_R2_SECRET_ACCESS_KEY:-}
+      CLOUDFLARE_R2_BUCKET_NAME: ${CLOUDFLARE_R2_BUCKET_NAME:-vastramira}
+      CLOUDFLARE_R2_PUBLIC_URL: ${CLOUDFLARE_R2_PUBLIC_URL:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  orders-service:
+    profiles: ["apps"]
+    build:
+      context: ./orders-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8084:8084"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8084
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      ORDERS_DB_URL: jdbc:postgresql://postgres:5432/orders_db
+      ORDERS_DB_USER: orders
+      ORDERS_DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  payments-service:
+    profiles: ["apps"]
+    build:
+      context: ./payments-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8085:8085"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8085
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+      PAYMENTS_DB_URL: jdbc:postgresql://postgres:5432/payments_db
+      PAYMENTS_DB_USER: payments
+      PAYMENTS_DB_PASSWORD: ${DB_PASSWORD}
+      CASHFREE_APP_ID: ${CASHFREE_APP_ID:-}
+      CASHFREE_SECRET_KEY: ${CASHFREE_SECRET_KEY:-}
+      CASHFREE_ENV: ${CASHFREE_ENV:-sandbox}
+      CASHFREE_NOTIFY_URL: ${CASHFREE_NOTIFY_URL:-}
+      CASHFREE_RETURN_URL: ${CASHFREE_RETURN_URL:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  assistance-service:
+    profiles: ["apps"]
+    build:
+      context: ./assistance-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8089:8089"]
+    environment:
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      SERVER_PORT: 8089
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN}
+      CHATBOT_AI_SERVICE_URL: ${CHATBOT_AI_SERVICE_URL:-}
+      CHATBOT_SERVICE_TOKEN: ${CHATBOT_SERVICE_TOKEN:-}
+      CHATBOT_AI_TIMEOUT_MS: ${CHATBOT_AI_TIMEOUT_MS:-30000}
+      VIRTUAL_TRY_ON_SERVICE_URL: ${VIRTUAL_TRY_ON_SERVICE_URL:-}
+      VIRTUAL_TRY_ON_TIMEOUT_MS: ${VIRTUAL_TRY_ON_TIMEOUT_MS:-120000}
+      ASSISTANCE_DB_URL: jdbc:postgresql://postgres:5432/assistance_db
+      ASSISTANCE_DB_USER: assistance
+      ASSISTANCE_DB_PASSWORD: ${DB_PASSWORD}
+      CLOUDFLARE_R2_ENDPOINT: ${CLOUDFLARE_R2_ENDPOINT:-}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${CLOUDFLARE_R2_ACCESS_KEY_ID:-}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${CLOUDFLARE_R2_SECRET_ACCESS_KEY:-}
+      CLOUDFLARE_R2_BUCKET_NAME: ${CLOUDFLARE_R2_BUCKET_NAME:-vastramira}
+      CLOUDFLARE_R2_PUBLIC_URL: ${CLOUDFLARE_R2_PUBLIC_URL:-}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      shopping-service:
+        condition: service_started
+      orders-service:
+        condition: service_started
+  realtime-service:
+    profiles: ["apps"]
+    build:
+      context: ./realtime-service
+      dockerfile: Dockerfile.runtime
+    ports: ["127.0.0.1:8092:8092"]
+    environment:
+      SERVER_PORT: 8092
+      SOCKET_IO_HOST: 0.0.0.0
+      SOCKET_IO_PORT: 8092
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: aaharya
+      RABBITMQ_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      discovery-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+volumes:
+  postgres-data:

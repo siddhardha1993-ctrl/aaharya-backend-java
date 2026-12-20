@@ -1,0 +1,25 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "assistance-service",
+    "labels": {
+      "app.kubernetes.io/name": "assistance-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    }
+  },
+  "spec": {
+    "type": "ClusterIP",
+    "selector": {
+      "app.kubernetes.io/name": "assistance-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 8089,
+        "targetPort": 8089
+      }
+    ]
+  }
+}

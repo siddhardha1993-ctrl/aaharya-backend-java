@@ -1,0 +1,95 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "identity-service",
+    "labels": {
+      "app.kubernetes.io/name": "identity-service",
+      "app.kubernetes.io/part-of": "aaharya"
+    }
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "identity-service",
+        "app.kubernetes.io/part-of": "aaharya"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "identity-service",
+          "app.kubernetes.io/part-of": "aaharya"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "identity-service",
+            "image": "aaharya/identity-service:0.1.0",
+            "imagePullPolicy": "IfNotPresent",
+            "ports": [
+              {
+                "name": "http",
+                "containerPort": 8081
+              }
+            ],
+            "envFrom": [
+              {
+                "configMapRef": {
+                  "name": "aaharya-runtime"
+                }
+              },
+              {
+                "secretRef": {
+                  "name": "aaharya-secrets"
+                }
+              }
+            ],
+            "env": [
+              {
+                "name": "IDENTITY_DB_URL",
+                "value": "jdbc:postgresql://postgres:5432/identity_db"
+              },
+              {
+                "name": "IDENTITY_DB_USER",
+                "value": "identity"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "200m",
+                "memory": "512Mi"
+              },
+              "limits": {
+                "cpu": "1",
+                "memory": "1Gi"
+              }
+            },
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/actuator/health/readiness",
+                "port": 8081
+              },
+              "initialDelaySeconds": 20,
+              "periodSeconds": 10,
+              "timeoutSeconds": 3,
+              "failureThreshold": 6
+            },
+            "livenessProbe": {
+              "httpGet": {
+                "path": "/actuator/health/liveness",
+                "port": 8081
+              },
+              "initialDelaySeconds": 45,
+              "periodSeconds": 20,
+              "timeoutSeconds": 3,
+              "failureThreshold": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+}
